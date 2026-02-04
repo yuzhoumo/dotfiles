@@ -23,6 +23,10 @@ export ANSIBLE_LOCAL_TEMP="${XDG_CACHE_HOME}/ansible/tmp"
 export ANSIBLE_SSH_CONTROL_PATH_DIR="${XDG_CACHE_HOME}/ansible/cp"
 export ANSIBLE_ASYNC_DIR="${XDG_CACHE_HOME}/ansible_async"
 
+# Set azure config locations
+export AZURE_CONFIG_DIR="${XDG_DATA_HOME}/azure"
+export AZURE_DEVOPS_EXT_CONFIG_DIR="${XDG_CONFIG_HOME}/azure-devops"
+
 # Set history files
 export HISTFILE="${XDG_CACHE_HOME}/zsh_history"
 export LESSHISTFILE="${XDG_CACHE_HOME}/lesshst"
