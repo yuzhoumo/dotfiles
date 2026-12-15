@@ -152,8 +152,7 @@ if [[ "$OSTYPE" == darwin* ]]; then
   export HOMEBREW_CASK_OPTS=--require-s
 
   # Add Homebrew to path
-  # Note: move the output of this command to extra.zsh to improve startup time
-  # eval "$(/opt/homebrew/bin/brew shellenv)"
+  eval "$(/opt/homebrew/bin/brew shellenv)"
 
   # Use GNU find instead of macos
   export PATH=/opt/homebrew/opt/findutils/libexec/gnubin:$PATH
@@ -304,6 +303,9 @@ unset deferred_init
 
 # Enable aliases to be sudo’ed
 alias sudo="sudo "
+
+# Copilot shortcut
+alias co="agency cp"
 
 # Prompt user by default
 alias mv="mv -i"
