@@ -6,6 +6,10 @@
 # navigate to current directory
 cd "$(dirname "${0}")" || exit
 
+# note: period after trailing slash is significant to ensure consistent
+# behavior between both BSD and GNU implementations of "cp" (eg. macOS vs
+# Linux respectively); https://ackshaey.medium.com/835c0b608339
+
 if [ -f /proc/version ] && grep -q microsoft /proc/version; then # WSL
 
   # directory for git repos
@@ -45,10 +49,6 @@ if [ -n "${WAYLAND_DISPLAY}" ]; then
     mkdir -p "${HOME}/.config/waybar" && \
     cp -r waybar/. "${HOME}/.config/waybar/."
 fi
-
-# note: period after trailing slash is significant to ensure consistent
-# behavior between both BSD and GNU implementations of "cp" (eg. macOS vs
-# Linux respectively); https://ackshaey.medium.com/835c0b608339
 
 # zsh config
 mkdir -p "${HOME}/.config/zsh/" && \
