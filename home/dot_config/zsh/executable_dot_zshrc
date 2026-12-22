@@ -307,9 +307,6 @@ unset deferred_init
 # Enable aliases to be sudo’ed
 alias sudo="sudo "
 
-# Copilot shortcut
-alias co="agency cp"
-
 # Prompt user by default
 alias mv="mv -i"
 alias rm="rm -i"
