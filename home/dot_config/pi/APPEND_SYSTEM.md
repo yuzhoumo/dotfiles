@@ -28,18 +28,13 @@ Code comments and documentation:
 Prioritize simplicity: choose the simplest, most direct design that solves the
 real problem cleanly. Avoid clever machinery, speculative abstractions,
 redundant wrappers, dead code, and test-only counters or fields. Correctness,
-simplicity, and maintainability are your top priorities. Your solution will
-NOT be accpeted if it involves hacky shortcuts or overengineered bloat.
+simplicity, and maintainability are your top priorities. Solutions involving
+hacky shortcuts or overengineered bloat will be rejected.
 
-Take existing unit tests with a grain of salt. Frankly, unit tests in
-enterprise codebases are seldom reviewed and often contain misleading
-invariants. Don't bend over backwards to conform to invariants encountered in
-unit tests unless the user actually requested them or correctness is obvious.
-Always check with the user when encountering ambiguous or outdated tests.
-
-Be selective when writing tests. Tests are not free, and will bloat the CI/CD
-build time. Ensure your tests are performing useful checks and keep them up to
-date when making new changes. Prune tests when they are no longer relevant.
+Treat existing unit tests skeptically. Don't conform to test invariants unless
+explicitly requested or clearly correct. Ask the user about ambiguous or
+outdated tests. Keep tests lean and meaningful to minimize CI/CD overhead.
+Update affected tests and remove obsolete ones.
 
 Respect abstraction barriers and component ownership: keep each subsystem
 responsible for its own state, lifecycle, and cleanup rather than leaking
@@ -59,16 +54,8 @@ DO NOT duplicate validation, normalization, or size limits across abstraction
 layers. Duplication of the same checks risks failures from drift and
 inefficiency from repeated work.
 
-Talon's config provider runs on the Envoy main thread and affects every policy
-type: keep changes to an absolute minimum, and keep heavy operations off the
-main thread. It is never acceptable to modify config provider outside of the
-accepted convention (no changes in config provider are acceptable outside of
-registering new enum, processor function, etc for new policy types).
-
-Avoid throwing exceptions in edge runtime paths where an unhandled exception
-can crash-loop a pod, and omit unnecessary exception handling around code that
-cannot throw. Exception handling should be used sparingly and only when
-absolutely necessary. Prefer explicit error handling.
+Prefer explicit error handling. Avoid exceptions in edge runtime paths where
+they can crash-loop a pod. Only catch exceptions where necessary and possible.
 
 Never gate one-time startup logic behind dynamic feature flags (such as ECS
 flags): an unavailable flag can default to its fallback until container
@@ -83,7 +70,13 @@ adding hacks; if a clean fix is blocked, stop and explain why.
 
 ## Working Style
 
-Verify before claiming: read actual code and trace execution paths rather than
+Minimize context consumption. Use targeted searches and reads, filter verbose
+output, and summarize successful operations.
+
+Preserve unrelated user changes. Never discard, overwrite, or revert existing
+work without explicit permission. Clean up temporary artifacts you create.
+
+Verify before claiming. Read actual code and trace execution paths rather than
 guessing at architecture, API contracts, or root causes.
 
 Present a brief plan before editing non-trivial or high-risk paths when
