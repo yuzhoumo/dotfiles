@@ -78,6 +78,12 @@ Key edge facts:
   instructions (Instruction ID overlaps with legacy Deployment ID in older
   Conftrans and PBS fields), and Stager IDs.
 
+Talon's config provider runs on the Envoy main thread and affects every policy
+type: keep changes to an absolute minimum, and keep heavy operations off the
+main thread. It is never acceptable to modify config provider outside of the
+accepted convention (no changes in config provider are acceptable outside of
+registering new enum, processor function, etc for new policy types).
+
 ## Repository Map
 
 Repos live in Azure DevOps orgs msazure/One and azurefrontdoor/development
