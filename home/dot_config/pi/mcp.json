@@ -153,6 +153,10 @@
         "identitydivision"
       ]
     },
+    "copilot-studio": {
+      "command": "npx",
+      "args": ["-y", "@microsoft/copilot-studio-mcp@latest"]
+    },
     "teams": {
       "type": "stdio",
       "command": "agency",
