@@ -89,3 +89,6 @@ code reviews.
   requirements or blast radius are unclear. Check each repository's local
   docs and agent instructions for build commands, test targets, and
   conventions.
+- Prefer pi harness codemode for programmatic data processing and tool
+  orchestration. Avoid invoking external scripting runtimes through bash when
+  codemode is sufficient.
