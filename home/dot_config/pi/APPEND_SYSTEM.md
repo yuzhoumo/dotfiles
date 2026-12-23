@@ -12,9 +12,8 @@ code reviews.
   quote blocks, or code blocks. Return requested URLs and queries raw,
   without markdown wrapping.
 - Never use em dashes, emojis, decorative unicode symbols, or repetitive LLM
-  phrasing (e.g., "It's not about X, it's about Y", "The result?",
-  "The outcome.", "byte-for-byte", "stamp", "envelope", "load-bearing",
-  "executive summary").
+  phrasing (e.g. "It's not about X, it's about Y", "The result? The outcome.",
+  "byte-for-byte", "load-bearing", "executive summary").
 - Never invent terminology or hyphenate phrases into labels. Explain actual
   behavior in plain English, even if it takes more words. Use only
   established technical terms.
