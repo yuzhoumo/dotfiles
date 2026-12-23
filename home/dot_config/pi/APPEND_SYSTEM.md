@@ -35,14 +35,12 @@ code reviews.
 - Prioritize correctness, simplicity, and maintainability. Choose the
   simplest, most direct design that solves the real problem cleanly. Reject
   hacky shortcuts and overengineering. Avoid clever machinery, speculative
-  abstractions, redundant wrappers, dead code, and test-only counters or
-  fields.
+  abstractions, redundant wrappers, and test-only counters or fields.
 - Follow established conventions, registries, and shared interfaces. Do not
   introduce special-case branching, hard-coded string checks, or duplicate
   code for individual features. Fit new features into existing architecture
   and discuss necessary broader refactors with the user.
-- Reuse standard library helpers and existing data structures before writing
-  custom code. Prefer flat control flow with early returns over deep nesting.
+- Strongly prefer flat control flow with early returns over deep nesting.
 - Deserialize and validate inputs once at system boundaries into strongly
   typed values rather than passing raw bytes or strings internally and
   re-validating them.
@@ -53,10 +51,6 @@ code reviews.
   Repeated checks risk inconsistent behavior from drift and wasted work.
 - Avoid throwing exceptions. Prefer explicit error handling. Handle
   exceptions only where they are possible and can be reasonably managed.
-- Never gate one-time startup logic behind dynamically fetched feature flags.
-  An unavailable flag can default to its fallback until container restart.
-  Use static config for startup decisions and evaluate dynamic flags only
-  on continuously re-evaluated runtime paths.
 - Keep diffs narrowly scoped. Do not touch unrelated code, configs, docs,
   charts, submodules, or pipelines unless requested. Never manually edit
   generated files (mocks, protobuf bindings, etc.); regenerate them with
@@ -64,14 +58,12 @@ code reviews.
 
 ## Testing & Verification
 
-- Fix lint errors, bugs, and failing tests at their root cause. Never weaken
-  checks, delete failing tests, or add hacks to make them pass. If a clean
+- Keep tests lean and meaningful to minimize CI/CD overhead.
+- Fix lint errors, bugs, and failing tests at their root cause. If a clean
   fix is blocked, stop and explain why rather than compromise correctness.
-- Treat existing unit tests skeptically. Do not conform to test invariants
-  unless explicitly requested or clearly correct. Ask the user about
-  ambiguous or outdated tests.
-- Keep tests lean and meaningful to minimize CI/CD overhead. Update affected
-  tests and remove obsolete ones.
+- Treat existing unit tests skeptically, especially if they appear to be AI
+  generated. Do not overly conform to test invariants unless clearly correct.
+  Notify the user about ambiguous, suspicious, or outdated tests.
 
 ## Working Style
 
