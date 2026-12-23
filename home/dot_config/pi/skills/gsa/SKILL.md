@@ -1,6 +1,6 @@
 ---
 name: gsa
-description: Use for Microsoft Entra Global Secure Access (GSA, ZTNA, NaaS) development, incidents, deployments, or Kusto queries. Recognize ina-ztna-*, ina-gsa-*, Identity-ZTNA-*, Talon, PFE, PBS, Quasar, Conftrans, Delaware. Covers architecture, repositories and clusters.
+description: Use for Microsoft Entra Global Secure Access (GSA, ZTNA, NaaS) development, incidents, deployments, or Kusto queries. Recognize ina-ztna-*, ina-gsa-*, Identity-ZTNA-*, Talon, PFE, PBS, Quasar, Conftrans, Delaware. Covers architecture, repositories, and clusters.
 ---
 
 ## GSA Overview and Acronyms
@@ -83,6 +83,11 @@ type: keep changes to an absolute minimum, and keep heavy operations off the
 main thread. It is never acceptable to modify config provider outside of the
 accepted convention (no changes in config provider are acceptable outside of
 registering new enum, processor function, etc for new policy types).
+
+Never gate one-time startup logic behind dynamically fetched (e.g. ECS)
+feature flags. An unavailable flag can default to its fallback until container
+restart. Use static config for startup decisions and evaluate dynamic flags
+only on continuously re-evaluated runtime paths.
 
 ## Repository Map
 
