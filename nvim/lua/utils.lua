@@ -1,10 +1,13 @@
--- check if current buffer has long lines
+-- Check lines in batches to limit memory usage and stop at the first long line.
 function buf_has_long_line()
-  local threshold = 1000
-  local buffer = vim.api.nvim_buf_get_lines(0, 0, -1, true)
-  for _, line in ipairs(buffer) do
-    if #line > threshold then
-      return true
+  local count = vim.api.nvim_buf_line_count(0)
+  local batch = 256
+  for start = 0, count - 1, batch do
+    local lines = vim.api.nvim_buf_get_lines(0, start, math.min(start + batch, count), true)
+    for _, line in ipairs(lines) do
+      if #line > 1000 then
+        return true
+      end
     end
   end
   return false

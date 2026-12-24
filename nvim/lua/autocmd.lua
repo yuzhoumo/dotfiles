@@ -5,11 +5,11 @@ vim.api.nvim_create_augroup("misc", { clear = true })
 vim.api.nvim_create_augroup("lightweight_mode", { clear = true })
 vim.api.nvim_create_augroup('kitty_cursor', { clear = true })
 
--- deferred to prevent "sytax off" from being overridden
+-- Disable syntax after buffer and UI setup so startup settings do not override it.
 vim.api.nvim_create_autocmd({ "UIEnter", "BufEnter" }, {
   callback = function()
     if vim.b.has_long_line then
-      vim.cmd("syntax off")
+      vim.bo.syntax = "OFF"
     end
   end,
   group = "lightweight_mode",
@@ -19,7 +19,7 @@ vim.api.nvim_create_autocmd({ "UIEnter", "BufEnter" }, {
 -- highlight selection on yank
 vim.api.nvim_create_autocmd("TextYankPost", {
   callback = function()
-    vim.highlight.on_yank()
+    vim.hl.on_yank()
   end,
   group = "misc",
   pattern = "*",
@@ -48,9 +48,8 @@ vim.api.nvim_create_autocmd({ "BufReadPost" }, {
     if vim.b.has_long_line then
       print("Minified file detected: Entering lightweight mode")
 
-      vim.cmd("TSBufDisable highlight")
-      vim.cmd("TSBufDisable indent")
-      vim.cmd("TSBufDisable autotag")
+      vim.treesitter.stop(0)
+      vim.bo.indentexpr = ""
 
       vim.opt_local.cursorline = false
       vim.opt_local.spell = false
