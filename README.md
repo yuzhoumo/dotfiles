@@ -3,17 +3,21 @@
 This is a single repository with my personal dotfiles intended to work across
 macOS, WSL, and most GNU/Linux distros.
 
-## Install
+## Install with Git
 
-Run `./sync.sh` from the repository root to copy configs into your home
-directory and link Pi's agent files to `~/.config/pi`. Run it again after
-changing the source files. Keep local Zsh settings in `zsh/extra.zsh`,
-which Git ignores.
+```
+git clone https://github.com/yuzhoumo/dotfiles "${HOME}/dotfiles" && \
+  "${HOME}/dotfiles/sync.sh" && rm -rf "${HOME}/dotfiles"
+```
 
-All platforms use `~/Code/.editorconfig`. WSL skips Kitty and Ghostty. When
-`WAYLAND_DISPLAY` is set, the script also installs Hyprland, Mako, Rofi, and
-Waybar. It preserves existing `monitors.conf` settings and replaces the
-entire `~/.config/waybar` directory.
+## Install without Git
+
+```
+mkdir "${HOME}/dotfiles" && \
+  curl -#L https://github.com/yuzhoumo/dotfiles/tarball/main --silent | \
+  tar -xzv --strip-components 1 -C "${HOME}/dotfiles" && \
+  "${HOME}/dotfiles/sync.sh" && rm -rf "${HOME}/dotfiles"
+```
 
 ## Full OS configurations
 
