@@ -88,7 +88,7 @@ return {
       -- enable all configured lsp servers (configs in nvim/lsp/*.lua)
       -- roslyn is handled by roslyn.nvim plugin
       vim.lsp.enable({
-        "bash-language-server",
+        "bash_language_server",
         "clangd",
         "css_lsp",
         "gopls",
@@ -98,7 +98,7 @@ return {
         "pyright",
         "roslyn",
         "rust_analyzer",
-        "typescript_language_server",
+        "typescript-language-server",
       })
 
       -- set lsp keymaps when a language server attaches to a buffer
