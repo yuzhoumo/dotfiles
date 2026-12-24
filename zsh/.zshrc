@@ -246,12 +246,11 @@ plugdir="${HOME}/.config/zsh/plugins"
 
 # Configure prompt
 fpath+="${plugdir}/pure"
-autoload -U promptinit; promptinit
 zstyle :prompt:pure:git:stash show yes
 zstyle :prompt:pure:path color cyan
 zstyle :prompt:pure:prompt:success color green
 zstyle :prompt:pure:prompt:error color magenta
-prompt pure
+source "${plugdir}/pure/pure.zsh"
 
 # De-duplicate history
 HISTSIZE=1000000
@@ -275,20 +274,25 @@ bindkey ^s history-incremental-search-forward
 # Load zsh-defer plugin
 . "${plugdir}/zsh-defer/zsh-defer.plugin.zsh"
 
-function deferred_init() {
-  # Smarter compinit
+function init_completions() {
+  # Enable (#q...) for the cache age check without changing globbing in other plugins.
+  setopt localoptions extendedglob
   autoload -Uz compinit
   local dump="${XDG_CACHE_HOME}/zsh/.zcompdump"
-  mkdir -p "${dump:h}"
+  [[ -d "${dump:h}" ]] || mkdir -p "${dump:h}"
 
-  if [[ -f "$dump" && -n "$(find "$dump" -mtime -1)" ]]; then
-    # The last check was less than 24 hours ago, so skip it this time.
+  # Skip checks for a regular cache file modified less than 24 hours ago.
+  if [[ -n ${dump}(#qN.mh-24) ]]; then
     compinit -C -d "$dump"
   else
     # compinit leaves the timestamp unchanged if the cache is still valid.
     # Record successful check with touch, or every new shell will recheck it.
     compinit -d "$dump" && touch -c "$dump"
   fi
+}
+
+function deferred_init() {
+  init_completions
 
   # Case-insensitive completion
   zstyle ':completion*' matcher-list 'm:{a-z}={A-Za-z}'
