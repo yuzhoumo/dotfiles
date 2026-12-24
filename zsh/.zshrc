@@ -28,13 +28,14 @@ export AZURE_CONFIG_DIR="${XDG_DATA_HOME}/azure"
 export AZURE_DEVOPS_EXT_CONFIG_DIR="${XDG_CONFIG_HOME}/azure-devops"
 
 # Set history files
-export HISTFILE="${XDG_CACHE_HOME}/zsh_history"
-export LESSHISTFILE="${XDG_CACHE_HOME}/lesshst"
-export NODE_REPL_HISTORY="${XDG_CACHE_HOME}/node_repl_history"
-export PYTHON_HISTORY="${XDG_CACHE_HOME}/python_history"
+[[ -d "$XDG_STATE_HOME/redis" ]] || mkdir -p "$XDG_STATE_HOME/redis"
+export HISTFILE="${XDG_STATE_HOME}/zsh_history"
+export LESSHISTFILE="${XDG_STATE_HOME}/lesshst"
+export NODE_REPL_HISTORY="${XDG_STATE_HOME}/node_repl_history"
+export PYTHON_HISTORY="${XDG_STATE_HOME}/python_history"
 
 # Redis CLI
-export REDISCLI_HISTFILE="${XDG_CACHE_HOME}/redis/rediscli_history"
+export REDISCLI_HISTFILE="${XDG_STATE_HOME}/redis/rediscli_history"
 export REDISCLI_RCFILE="${XDG_CONFIG_HOME}/redis/redisclirc"
 
 # Go path (must be different dir from go installation)
@@ -105,9 +106,6 @@ fi
 
 # Make neovim the default editor
 export EDITOR="nvim"
-
-# Omit duplicates and commands that begin with a space from history
-export HISTCONTROL="ignoreboth"
 
 # Prefer US English and use UTF-8
 export LANG="en_US.UTF-8"
@@ -252,10 +250,9 @@ source "${plugdir}/pure/pure.zsh"
 # De-duplicate history
 HISTSIZE=1000000
 SAVEHIST=1000000
-HISTDUP=erase
 setopt appendhistory
 setopt sharehistory
-setopt incappendhistory
+setopt hist_ignore_space
 setopt hist_ignore_all_dups
 setopt hist_save_no_dups
 setopt hist_find_no_dups
