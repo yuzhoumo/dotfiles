@@ -278,10 +278,13 @@ bindkey ^s history-incremental-search-forward
 function deferred_init() {
   # Smarter compinit
   autoload -Uz compinit
-  if [ "$(date +'%j')" != "$(stat -f '%Sm' -t '%j' ~/.zcompdump 2>/dev/null)" ]; then
-    compinit
+  local dump="${XDG_CACHE_HOME}/zsh/.zcompdump"
+  mkdir -p "${dump:h}"
+
+  if [[ -f "$dump" && -n "$(find "$dump" -mtime -1)" ]]; then
+    compinit -C -d "$dump"
   else
-    compinit -C
+    compinit -d "$dump"
   fi
 
   # Case-insensitive completion
