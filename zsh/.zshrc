@@ -44,7 +44,7 @@ export REDISCLI_RCFILE="${XDG_CONFIG_HOME}/redis/redisclirc"
 # Go path (must be different dir from go installation)
 export GOPATH="${XDG_DATA_HOME}/gopath"
 export GOMODCACHE="${XDG_CACHE_HOME}/gopath/mod"
-export PATH="${PATH}:${XDG_DATA_HOME}/gopath/bin"
+export PATH="${PATH}:/usr/local/go/bin:${GOPATH}/bin"
 
 # Ruby gem/bundle
 export GEM_HOME="${XDG_DATA_HOME}/gem"
@@ -198,6 +198,7 @@ else
   # Normalize open for Linux
   alias open="xdg-open"
 
+  # Select clipboard manager based on desktop environment
   if [[ -n "$WAYLAND_DISPLAY" ]]; then
     alias pbcopy='wl-copy'
     alias pbpaste='wl-paste --no-newline'
@@ -205,12 +206,9 @@ else
     alias pbcopy='xclip -selection clipboard'
     alias pbpaste='xclip -selection clipboard -o'
   fi
-fi
 
-if [[ "$OSTYPE" == linux* ]]; then
   locip() {
     # Linux can list several interface addresses. Return just the first.
-    # On WSL this queries the Linux guest, not the Windows host.
     hostname -I | awk '{print $1}'
   }
 fi
@@ -313,11 +311,14 @@ alias rm="rm -i"
 # List all files by default, excluding . and ..
 alias ls="command ls -A"
 
+# List all files by default, excluding . and ..
+alias ls="command ls -A"
+
 # List all files with trailing slashes for directories
-alias l="ls -CF"
+alias l="ls -vCF --group-directories-first --color=auto"
 
 # List all files in long human readable format, excluding . and ..
-alias ll="ls -lhAF"
+alias ll="ls -vlhAF --group-directories-first --color=auto"
 
 # Rebind vim to neovim
 alias vim="nvim"
