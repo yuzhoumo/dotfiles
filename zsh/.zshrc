@@ -103,9 +103,6 @@ if [ -d "${HOME}/.local/bin" ] && [[ ":${PATH}:" != *":${HOME}/.local/bin:"* ]];
     export PATH="${HOME}/.local/bin:${PATH}"
 fi
 
-# Set term env var for kitty
-export TERM=xterm-256color
-
 # Make neovim the default editor
 export EDITOR="nvim"
 
