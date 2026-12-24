@@ -282,9 +282,12 @@ function deferred_init() {
   mkdir -p "${dump:h}"
 
   if [[ -f "$dump" && -n "$(find "$dump" -mtime -1)" ]]; then
+    # The last check was less than 24 hours ago, so skip it this time.
     compinit -C -d "$dump"
   else
-    compinit -d "$dump"
+    # compinit leaves the timestamp unchanged if the cache is still valid.
+    # Record successful check with touch, or every new shell will recheck it.
+    compinit -d "$dump" && touch -c "$dump"
   fi
 
   # Case-insensitive completion
