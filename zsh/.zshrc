@@ -37,9 +37,6 @@ export PYTHON_HISTORY="${XDG_CACHE_HOME}/python_history"
 export REDISCLI_HISTFILE="${XDG_CACHE_HOME}/redis/rediscli_history"
 export REDISCLI_RCFILE="${XDG_CONFIG_HOME}/redis/redisclirc"
 
-# Azure
-export AZURE_CONFIG_DIR="${XDG_DATA_HOME}/azure"
-
 # Go path (must be different dir from go installation)
 export GOPATH="${XDG_DATA_HOME}/gopath"
 export GOMODCACHE="${XDG_CACHE_HOME}/gopath/mod"
@@ -96,15 +93,6 @@ export GTK2_RC_FILES="${XDG_CONFIG_HOME}/gtk-2.0/gtkrc"
 
 # Bitwarden SSH agent socket (prevents ~/.bitwarden-ssh-agent.sock)
 export BITWARDEN_SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}"
-
-# GitHub Copilot CLI home
-export COPILOT_HOME="${XDG_DATA_HOME}/copilot"
-
-# Claude code
-export CLAUDE_CONFIG_DIR="${XDG_DATA_HOME}/claude"
-
-# Pi coding agent
-export PI_CODING_AGENT_DIR="${XDG_DATA_HOME}/pi/agent"
 
 ###############################################################################
 # Other Exports                                                               #
@@ -230,7 +218,7 @@ fi
 # Work-Specific                                                               #
 ###############################################################################
 
-if [[ -d "${CODE_DIR}/work/scripts" ]]; then
+if [[ -f "${CODE_DIR}/work/scripts/shell/zsh/env.zsh" ]]; then
   source "${CODE_DIR}/work/scripts/shell/zsh/env.zsh"
 fi
 
@@ -355,7 +343,6 @@ alias desk="cd ${DESKTOP_DIR}"
 # Code directory shortcuts
 alias yuz="cd ${CODE_DIR}/yuzhoumo"
 alias pan="cd ${CODE_DIR}/ppanda"
-alias work="cd ${CODE_DIR}/work"
 alias con="cd ${CODE_DIR}/yuzhoumo/configs"
 alias dot="cd ${CODE_DIR}/yuzhoumo/dotfiles"
 alias syncdot="${CODE_DIR}/yuzhoumo/dotfiles/sync.sh && reload"

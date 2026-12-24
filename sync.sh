@@ -82,13 +82,3 @@ mkdir -p "${HOME}/.config/npm/" && \
 # wget config
 mkdir -p "${HOME}/.config/wget/" && \
   cp -r wget/. "${HOME}/.config/wget/."
-
-# pi config
-agent="${HOME}/.local/share/pi/agent"
-mkdir -p "${HOME}/.config/pi" "$agent" || exit 1
-for item in pi/*; do
-  [ "$item" = pi/tests ] && continue
-  cp -r "$item" "${HOME}/.config/pi/" || exit 1
-  link="$agent/${item##*/}"
-  [ -e "$link" ] || ln -s "${HOME}/.config/$item" "$link" || exit 1
-done
