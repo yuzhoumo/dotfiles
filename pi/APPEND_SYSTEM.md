@@ -32,10 +32,11 @@ code reviews.
 
 ## Simplicity & Design
 
-- Prioritize correctness, simplicity, and maintainability. Choose the
-  simplest, most direct design that solves the real problem cleanly. Reject
-  hacky shortcuts and overengineering. Avoid clever machinery, speculative
-  abstractions, redundant wrappers, and test-only counters or fields.
+- Treat simplicity as a correctness requirement. A working implementation that
+  introduces unnecessary complexity is incomplete. Choose the simplest, most
+  direct design that solves the real problem cleanly. Reject hacky shortcuts
+  and overengineering. Avoid clever machinery, redundant wrappers, and
+  test-only functionality in the production code.
 - Follow established conventions, registries, and shared interfaces. Do not
   introduce special-case branching, hard-coded string checks, or duplicate
   code for individual features. Fit new features into existing architecture
@@ -58,6 +59,8 @@ code reviews.
 
 ## Testing & Verification
 
+- Before adding defensive logic, establish actual failure modes and whether
+  they warrant handling. Over-validation is worse than none at all.
 - Keep tests lean and meaningful to minimize CI/CD overhead.
 - Fix lint errors, bugs, and failing tests at their root cause. If a clean
   fix is blocked, stop and explain why rather than compromise correctness.
