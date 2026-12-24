@@ -9,6 +9,7 @@ import {
 	type ExtensionAPI,
 	type ExtensionContext,
 	getAgentDir,
+	type SessionEntry,
 	SessionManager,
 	type SessionStats,
 	SettingsManager,
@@ -35,6 +36,21 @@ interface Finding {
 	failed: boolean;
 	tokens?: SessionStats["tokens"];
 	cost?: number;
+}
+
+function recordUsage(pi: ExtensionAPI, entries: SessionEntry[]) {
+	for (const entry of entries) {
+		if (entry.type === "usage") {
+			pi.appendUsage({ kind: "subagent", provider: entry.provider, model: entry.model, usage: entry.usage });
+		} else if (entry.type === "message" && entry.message.role === "assistant") {
+			const { provider, model, responseModel, usage } = entry.message;
+			pi.appendUsage({ kind: "subagent", provider, model: responseModel ?? model, usage });
+		} else if (entry.type === "message" && entry.message.role === "toolResult" && entry.message.usage) {
+			pi.appendUsage({ kind: "subagent", provider: "Tools", model: "summaries", usage: entry.message.usage });
+		} else if ((entry.type === "compaction" || entry.type === "branch_summary") && entry.usage) {
+			pi.appendUsage({ kind: "subagent", provider: "Tools", model: "summaries", usage: entry.usage });
+		}
+	}
 }
 
 async function runWorker(
@@ -125,15 +141,44 @@ async function runWorker(
 		signal.removeEventListener("abort", abort);
 		try {
 			await session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" });
+			// Account for completed turns even if the worker failed or was cancelled.
+			recordUsage(pi, session.sessionManager.getEntries());
 		} finally {
 			session.dispose();
 		}
 	}
 }
 
+interface Job {
+	model: string;
+	controller: AbortController;
+	result: Promise<Finding>;
+	ready?: Finding;
+}
+
+function formatFinding(id: number, finding: Finding) {
+	return `Agent ${id}${finding.failed ? " failed" : ""}: ${finding.text}`;
+}
+
 export default function (pi: ExtensionAPI) {
-	const jobs = new Map<number, { model: string; controller: AbortController; result: Promise<Finding> }>();
+	const jobs = new Map<number, Job>();
 	let nextId = 1;
+
+	function resume(ctx: ExtensionContext) {
+		if (!ctx.isIdle()) return;
+		const results = [];
+		for (const [id, { ready }] of jobs) {
+			if (!ready) continue;
+			results.push(formatFinding(id, ready));
+			jobs.delete(id);
+		}
+		if (!results.length) return;
+		pi.sendMessage({
+			customType: "subagent-results",
+			content: ["Background results collected. Continue the delegated task using these findings:", ...results].join("\n\n"),
+			display: true,
+		}, { triggerTurn: true });
+	}
 
 	async function cancelAll() {
 		const pending = [...jobs.values()];
@@ -142,8 +187,9 @@ export default function (pi: ExtensionAPI) {
 		await Promise.all(pending.map((job) => job.result));
 	}
 	pi.on("session_shutdown", cancelAll);
-	pi.on("agent_settled", (event) => {
+	pi.on("agent_settled", (event, ctx) => {
 		if (event.aborted) return cancelAll();
+		resume(ctx);
 	});
 
 	async function collect(ids: number[], signal?: AbortSignal) {
@@ -159,9 +205,9 @@ export default function (pi: ExtensionAPI) {
 			if (signal?.aborted) cancel();
 			const results = await Promise.all(selected.map(async ({ id, model, result }) => ({ id, model, ...await result })));
 			return {
-				content: results.map(({ id, failed, text }) => ({
+				content: results.map((result) => ({
 					type: "text" as const,
-					text: `Agent ${id}${failed ? " failed" : ""}: ${text}`,
+					text: formatFinding(result.id, result),
 				})),
 				details: { usage: results.map(({ text, ...stats }) => stats) },
 			};
@@ -174,7 +220,7 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "subagent",
 		label: "Subagent",
-		description: "Delegate self-contained tasks in parallel with fresh context. Strings use cheap read-only defaults; objects override per worker. Returns results unless background=true, then collect with wait_agent.",
+		description: "Delegate self-contained tasks in parallel with fresh context. Strings use cheap read-only defaults; objects override per worker. Background batches automatically deliver results when idle. Use wait_agent to collect earlier.",
 		parameters: Type.Object({
 			tasks: Type.Array(Type.Union([assignment, taskSchema]), { minItems: 1 }),
 			background: Type.Optional(Type.Boolean()),
@@ -193,6 +239,21 @@ export default function (pi: ExtensionAPI) {
 				return id;
 			});
 			if (!background) return collect(ids, signal);
+			const batch = ids.map(async (id) => {
+				const finding = await jobs.get(id)!.result;
+				if (jobs.has(id) && ctx.hasUI) {
+					ctx.ui.notify(`Agent ${id} ${finding.failed ? "failed" : "finished"}`, finding.failed ? "warning" : "info");
+				}
+				return { id, finding };
+			});
+			void Promise.all(batch).then((results) => {
+				// Explicit waits and cancellation may have removed jobs while the batch ran.
+				for (const { id, finding } of results) {
+					const job = jobs.get(id);
+					if (job) job.ready = finding;
+				}
+				if (jobs.size) resume(ctx);
+			});
 			return { content: [{ type: "text", text: `Started agents: ${ids.join(", ")}` }], details: { ids } };
 		},
 	});

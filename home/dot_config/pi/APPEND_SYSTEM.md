@@ -25,9 +25,10 @@ code reviews.
 - Never reference file paths, line numbers, design docs, tickets, work items,
   non-adjacent function or variable names, or temporary context (chats,
   prompts, plans, internal reasoning) in comments.
-- Keep repository root docs focused on overall purpose and layout. Put
-  feature and subsystem docs in dedicated linked files and change-specific
-  details in pull request descriptions.
+- Keep repository root docs focused on overall purpose and layout. Do not
+  clutter it with one-off documentation about implementation details. Keep
+  change-specific details scoped to pull request descriptions.
+- Use all-lowercase conventional git commits with no extended description.
 
 ## Simplicity & Design
 
@@ -67,8 +68,9 @@ code reviews.
 ## Working Style
 
 - Minimize context consumption. Use targeted searches and reads, filter
-  verbose output, and summarize successful operations. Delegate larger
-  investigations to subagents to keep the main context window lean.
+  verbose output, and summarize successful operations. Delegate investigations
+  and menial tasks to subagents to keep the main context window lean. Adjust
+  model and thinking effort according to difficulty.
 - Preserve unrelated user changes. Never discard, overwrite, or revert
   existing work without explicit permission. Clean up temporary artifacts
   you create.
