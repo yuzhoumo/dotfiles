@@ -4,7 +4,7 @@
 [includeIf "gitdir:~/Code/ppanda/"]
   path = ~/.config/git/.gitconfig-ppanda
 [includeIf "gitdir:~/Code/work/"]
-  path = ~/.config/git/.gitconfig-work-unix
+  path = ~/Code/work/scripts/configs/git/.gitconfig-work-unix
 
 # WSL
 [includeIf "gitdir:~/code/yuzhoumo/"]
@@ -12,7 +12,7 @@
 [includeIf "gitdir:~/code/ppanda/"]
   path = ~/.config/git/.gitconfig-ppanda
 [includeIf "gitdir:~/code/work/"]
-  path = ~/.config/git/.gitconfig-work-wsl
+  path = ~/code/work/scripts/configs/git/.gitconfig-work-wsl
 
 [core]
   editor = nvim
