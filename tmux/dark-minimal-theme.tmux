@@ -23,7 +23,7 @@ set -g mode-style fg="#10c891"
 
 # status bar right
 set -g status-right-style none
-set -g status-right '#[fg=#999999]{#[fg=#10c891,bold]#(whoami)#[fg=#999999]@#(scutil --get ComputerName)}'
+set -g status-right '#[fg=#999999]{#[fg=#10c891,bold]#(whoami)#[fg=#999999]@#h}'
 
 # background window tab
 set-window-option -g window-status-style none
