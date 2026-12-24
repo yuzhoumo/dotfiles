@@ -1,57 +1,94 @@
 #!/bin/sh
-set -eu
-cd "$(dirname "$0")"
+# Sync dotfiles between repo and install locations
+# Author: Yuzhou "Joe" Mo (@yuzhoumo)
+# License: GNU GPLv3
 
-config=${HOME:?}/.config
-agent=$HOME/.local/share/pi/agent
+# navigate to current directory
+cd "$(dirname "${0}")" || exit
 
-copy_config() {
-  mkdir -p "$config/$1"
-  cp -RP "$1/." "$config/$1/"
-}
+# note: period after trailing slash is significant to ensure consistent
+# behavior between both BSD and GNU implementations of "cp" (eg. macOS vs
+# Linux respectively); https://ackshaey.medium.com/835c0b608339
 
-for app in git npm nvim tmux vim wget; do
-  copy_config "$app"
+if [ -f /proc/version ] && grep -q microsoft /proc/version; then # WSL
+
+  # directory for git repos
+  CODE_DIR="${HOME}/code"
+
+else # macOS and Linux
+
+  # directory for git repos
+  CODE_DIR="${HOME}/Code"
+
+  # kitty config
+  mkdir -p "${HOME}/.config/kitty" && \
+    cp -r kitty/. "${HOME}/.config/kitty/."
+
+  # ghostty config
+  mkdir -p "${HOME}/.config/ghostty" && \
+    cp -r ghostty/. "${HOME}/.config/ghostty/."
+fi
+
+# desktop linux (wayland)
+if [ -n "${WAYLAND_DISPLAY}" ]; then
+  # hyprland config. copy default monitors.conf if it does not already exist
+  mkdir -p "${HOME}/.config/hypr" && \
+    find hyprland -type f ! -name 'monitors.conf' -exec cp {} "${HOME}/.config/hypr/." \; && \
+    cp -n hyprland/monitors.conf "${HOME}/.config/hypr/."
+
+  # mako config
+  mkdir -p "${HOME}/.config/mako" && \
+    cp -r mako/. "${HOME}/.config/mako/."
+
+  # rofi config
+  mkdir -p "${HOME}/.config/rofi" && \
+    cp -r rofi/. "${HOME}/.config/rofi/."
+
+  # waybar config
+  rm -rf "${HOME}/.config/waybar" && \
+    mkdir -p "${HOME}/.config/waybar" && \
+    cp -r waybar/. "${HOME}/.config/waybar/."
+fi
+
+# zsh config
+mkdir -p "${HOME}/.config/zsh/" && \
+  cp -r zsh/. "${HOME}/.config/zsh/." && \
+  mv "${HOME}/.config/zsh/.zshenv" "${HOME}/.zshenv"
+
+# editor config
+mkdir -p "${CODE_DIR}" && \
+  cp editor/.editorconfig "${CODE_DIR}/.editorconfig"
+
+# git config
+mkdir -p "${HOME}/.config/git/" && \
+  cp -r git/. "${HOME}/.config/git/."
+
+# vim config
+mkdir -p "${HOME}/.config/vim/" && \
+  cp -r vim/. "${HOME}/.config/vim/."
+
+# neovim config
+mkdir -p "${HOME}/.config/nvim/" && \
+  cp -r nvim/. "${HOME}/.config/nvim/."
+
+# tmux config
+mkdir -p "${HOME}/.config/tmux/" && \
+  cp -r tmux/. "${HOME}/.config/tmux/."
+
+# npm config
+mkdir -p "${HOME}/.config/npm/" && \
+  cp -r npm/. "${HOME}/.config/npm/."
+
+# wget config
+mkdir -p "${HOME}/.config/wget/" && \
+  cp -r wget/. "${HOME}/.config/wget/."
+
+# pi config
+agent="${HOME}/.local/share/pi/agent"
+mkdir -p "${HOME}/.config/pi" "$agent" || exit 1
+for item in pi/*; do
+  [ "$item" = pi/tests ] && continue
+  cp -r "$item" "${HOME}/.config/pi/" || exit 1
+  link="$agent/${item##*/}"
+  [ -e "$link" ] || ln -s "${HOME}/.config/$item" "$link" || exit 1
 done
-
-if ! grep -qi microsoft /proc/version 2>/dev/null; then
-  copy_config kitty
-  copy_config ghostty
-fi
-
-if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-  mkdir -p "$config/hypr"
-  for file in hyprland/*; do
-    if [ "$file" = hyprland/monitors.conf ] && [ -e "$config/hypr/monitors.conf" ]; then
-      continue
-    fi
-    cp "$file" "$config/hypr/"
-  done
-  copy_config mako
-  copy_config rofi
-  rm -rf "$config/waybar"
-  copy_config waybar
-fi
-
-mkdir -p "$HOME/Code" "$config/zsh"
-cp editor/.editorconfig "$HOME/Code/"
-cp zsh/.zshenv "$HOME/"
-cp -RP zsh/.zshrc zsh/plugins "$config/zsh/"
-if [ -f zsh/extra.zsh ]; then
-  cp zsh/extra.zsh "$config/zsh/"
-fi
-
-mkdir -p "$config/pi"
-mkdir -p -m 700 "$agent"
-for item in APPEND_SYSTEM.md extensions mcp.json settings.json skills themes; do
-  cp -RP "pi/$item" "$config/pi/"
-  if [ -L "$agent/$item" ]; then
-    rm "$agent/$item"
-  fi
-  if [ -e "$agent/$item" ]; then
-    echo "Refusing to replace $agent/$item" >&2
-    exit 1
-  fi
-  ln -s "$config/pi/$item" "$agent/$item"
-done
-rm -f "$config/pi/extensions/calm.ts"
