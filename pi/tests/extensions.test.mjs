@@ -1,5 +1,5 @@
 // Node 24+: npm install --no-save --no-package-lock @earendil-works/pi-coding-agent@1.10.0
-// node --test home/dot_config/pi/tests/extensions.test.mjs
+// node --test pi/tests/extensions.test.mjs
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

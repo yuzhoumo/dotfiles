@@ -5,29 +5,15 @@ macOS, WSL, and most GNU/Linux distros.
 
 ## Install
 
-Install [chezmoi](https://www.chezmoi.io/install/), then run:
-
-```sh
-chezmoi init https://github.com/yuzhoumo/dotfiles.git
-chezmoi diff
-chezmoi apply
-```
-
-To use an existing checkout instead, run these commands from the repo root:
-
-```sh
-chezmoi --source "$PWD" diff
-./sync.sh
-```
-
-`sync.sh` runs `chezmoi apply` from this checkout. The source files live in
-`home/`. Keep local Zsh settings in `home/dot_config/zsh/extra.zsh`, which Git
-ignores.
+Run `./sync.sh` from the repository root to copy configs into your home
+directory and link Pi's agent files to `~/.config/pi`. Run it again after
+changing the source files. Keep local Zsh settings in `zsh/extra.zsh`,
+which Git ignores.
 
 All platforms use `~/Code/.editorconfig`. WSL skips Kitty and Ghostty. When
-`WAYLAND_DISPLAY` is set, chezmoi also installs Hyprland, Mako, Rofi, and
-Waybar. It preserves existing `monitors.conf` settings and removes unmanaged
-files from `~/.config/waybar`.
+`WAYLAND_DISPLAY` is set, the script also installs Hyprland, Mako, Rofi, and
+Waybar. It preserves existing `monitors.conf` settings and replaces the
+entire `~/.config/waybar` directory.
 
 ## Full OS configurations
 
