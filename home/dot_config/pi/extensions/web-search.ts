@@ -1,30 +1,29 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { type ExtensionAPI, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
-interface WebSearchConfig {
-	braveApiKey?: string;
-	tavilyApiKey?: string;
-	exaApiKey?: string;
-}
-
-function loadConfig(): WebSearchConfig {
-	const configPath = path.join(os.homedir(), ".pi", "agent", "web-search.json");
-	try {
-		if (!fs.existsSync(configPath)) return {};
-		const raw = fs.readFileSync(configPath, "utf8");
-		return JSON.parse(raw) as WebSearchConfig;
-	} catch {
-		return {};
+function searchKeys() {
+	const path = [getAgentDir(), join(homedir(), ".pi", "agent")]
+		.map((dir) => join(dir, "web-search.json")).find(existsSync);
+	const config = path ? JSON.parse(readFileSync(path, "utf8")) : {};
+	if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error(`Invalid config: ${path}`);
+	function key(name: string, env: string) {
+		const value: unknown = process.env[env] || config[name];
+		if (value !== undefined && typeof value !== "string") throw new Error(`Invalid ${name} in ${path}`);
+		return value?.trim();
 	}
+	return {
+		brave: key("braveApiKey", "BRAVE_API_KEY"),
+		tavily: key("tavilyApiKey", "TAVILY_API_KEY"),
+		exa: key("exaApiKey", "EXA_API_KEY"),
+	};
 }
 
-function combineSignals(userSignal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
-	const timeoutSignal = AbortSignal.timeout(timeoutMs);
-	if (!userSignal) return timeoutSignal;
-	return AbortSignal.any([userSignal, timeoutSignal]);
+function withTimeout(signal: AbortSignal | undefined, ms: number) {
+	const timeout = AbortSignal.timeout(ms);
+	return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
 function decodeHtmlEntities(text: string): string {
@@ -33,7 +32,6 @@ function decodeHtmlEntities(text: string): string {
 		"&lt;": "<",
 		"&gt;": ">",
 		"&quot;": '"',
-		"&#39;": "'",
 		"&apos;": "'",
 		"&nbsp;": " ",
 		"&ndash;": "–",
@@ -42,32 +40,27 @@ function decodeHtmlEntities(text: string): string {
 		"&copy;": "©",
 		"&reg;": "®",
 	};
-	return text
-		.replace(/&(amp|lt|gt|quot|apos|nbsp|ndash|mdash|hellip|copy|reg|#39);/gi, (m) => named[m.toLowerCase()] ?? m)
-		.replace(/&#(\d+);/g, (_, code) => {
-			const n = Number(code);
-			return Number.isFinite(n) ? String.fromCodePoint(n) : _;
-		})
-		.replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
-			const n = Number.parseInt(hex, 16);
-			return Number.isFinite(n) ? String.fromCodePoint(n) : _;
-		});
+	return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
+		if (!code.startsWith("#")) return named[entity.toLowerCase()] ?? entity;
+		const n = Number(code.slice(1).replace(/^x/i, "0x"));
+		return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : entity;
+	});
 }
 
 function htmlToText(html: string): string {
 	let text = html;
-	// Remove non-content blocks
+
 	text = text.replace(/<!--[\s\S]*?-->/g, "");
 	text = text.replace(/<(script|style|noscript|svg|template)\b[^>]*>[\s\S]*?<\/\1>/gi, "");
-	// Preserve line breaks for block-level elements
+
 	text = text.replace(/<\/(p|div|section|article|header|footer|aside|main|nav|h[1-6]|li|tr|blockquote|pre|dt|dd)>/gi, "\n");
 	text = text.replace(/<(br|hr)\b[^>]*\/?>/gi, "\n");
 	text = text.replace(/<(li)\b[^>]*>/gi, "\n- ");
 	text = text.replace(/<t[dh]\b[^>]*>/gi, " | ");
-	// Strip remaining tags
+
 	text = text.replace(/<[^>]+>/g, "");
 	text = decodeHtmlEntities(text);
-	// Normalize whitespace per line and collapse blank lines
+
 	return text
 		.split(/\r?\n/)
 		.map((line) => line.replace(/[ \t]+/g, " ").trim())
@@ -76,166 +69,109 @@ function htmlToText(html: string): string {
 		.trim();
 }
 
-async function searchBrave(query: string, numResults: number, apiKey: string, signal: AbortSignal): Promise<string> {
-	const url = new URL("https://api.search.brave.com/res/v1/web/search");
-	url.searchParams.set("q", query);
-	url.searchParams.set("count", String(numResults));
-
-	const res = await fetch(url, {
-		headers: {
-			Accept: "application/json",
-			"X-Subscription-Token": apiKey,
-		},
-		signal,
-	});
-	if (!res.ok) {
-		throw new Error(`Brave Search HTTP ${res.status}: ${await res.text()}`);
-	}
-	const data = (await res.json()) as {
-		web?: { results?: Array<{ title?: string; url?: string; description?: string }> };
-	};
-	const results = data.web?.results ?? [];
-	if (results.length === 0) return "No results found.";
-	return results
-		.map((r, i) => `${i + 1}. ${r.title ?? "Untitled"}\n   URL: ${r.url ?? ""}\n   ${r.description ?? ""}`.trim())
-		.join("\n\n");
+interface Hit {
+	title?: string;
+	url?: string;
+	description?: string;
+	content?: string;
+	highlights?: string[];
+	text?: string;
 }
 
-async function searchTavily(query: string, numResults: number, apiKey: string, signal: AbortSignal): Promise<string> {
-	const res = await fetch("https://api.tavily.com/search", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Authorization: `Bearer ${apiKey}`,
-		},
-		body: JSON.stringify({
-			query,
-			max_results: numResults,
-			include_answer: false,
-		}),
-		signal,
-	});
-	if (!res.ok) {
-		throw new Error(`Tavily Search HTTP ${res.status}: ${await res.text()}`);
-	}
-	const data = (await res.json()) as {
-		results?: Array<{ title?: string; url?: string; content?: string }>;
-	};
-	const results = data.results ?? [];
-	if (results.length === 0) return "No results found.";
-	return results
-		.map((r, i) => `${i + 1}. ${r.title ?? "Untitled"}\n   URL: ${r.url ?? ""}\n   ${r.content ?? ""}`.trim())
-		.join("\n\n");
+function formatHits(hits: Hit[] = []) {
+	return hits.map((hit, i) => {
+		const snippet = hit.description ?? hit.content ?? (hit.highlights?.join("\n   ") || hit.text || "");
+		return `${i + 1}. ${hit.title ?? "Untitled"}\n   URL: ${hit.url ?? ""}\n   ${snippet}`.trim();
+	}).join("\n\n") || "No results found.";
 }
 
-async function searchExaApi(query: string, numResults: number, apiKey: string, signal: AbortSignal): Promise<string> {
-	const res = await fetch("https://api.exa.ai/search", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			"x-api-key": apiKey,
-		},
-		body: JSON.stringify({
-			query,
-			numResults,
-			contents: {
-				highlights: { maxCharacters: 1200 },
-			},
-		}),
-		signal,
-	});
-	if (!res.ok) {
-		throw new Error(`Exa Search HTTP ${res.status}: ${await res.text()}`);
-	}
-	const data = (await res.json()) as {
-		results?: Array<{ title?: string; url?: string; highlights?: string[]; text?: string }>;
-	};
-	const results = data.results ?? [];
-	if (results.length === 0) return "No results found.";
-	return results
-		.map((r, i) => {
-			const snippet = r.highlights?.join("\n   ") ?? r.text ?? "";
-			return `${i + 1}. ${r.title ?? "Untitled"}\n   URL: ${r.url ?? ""}\n   ${snippet}`.trim();
-		})
-		.join("\n\n");
+interface RpcResponse {
+	id?: number;
+	error?: { message?: string };
+	result?: { content?: { type: string; text?: string }[]; isError?: boolean };
 }
 
-async function searchExaMcp(
-	query: string,
-	numResults: number,
-	searchType: "auto" | "fast" | "deep",
-	signal: AbortSignal,
-): Promise<string> {
-	const res = await fetch("https://mcp.exa.ai/mcp", {
-		method: "POST",
-		headers: {
-			"Content-Type": "application/json",
-			Accept: "application/json, text/event-stream",
-		},
-		body: JSON.stringify({
-			jsonrpc: "2.0",
-			id: 1,
-			method: "tools/call",
-			params: {
-				name: "web_search_exa",
-				arguments: {
-					query,
-					numResults,
-					type: searchType,
-				},
-			},
-		}),
-		signal,
-	});
-
-	if (!res.ok) {
-		throw new Error(`Exa MCP HTTP ${res.status}: ${await res.text()}`);
-	}
-
-	const raw = await res.text();
-	const contentType = res.headers.get("content-type") ?? "";
-
-	let payload: {
-		error?: { message?: string };
-		result?: { content?: Array<{ type?: string; text?: string }>; isError?: boolean };
-	} | null = null;
-
-	if (contentType.includes("text/event-stream") || raw.includes("data: ")) {
-		const dataLines = raw
-			.split(/\r?\n/)
-			.filter((line) => line.startsWith("data: "))
-			.map((line) => line.slice(6).trim())
-			.filter((line) => line && line !== "[DONE]");
-		for (let i = dataLines.length - 1; i >= 0; i--) {
-			try {
-				payload = JSON.parse(dataLines[i]);
-				if (payload?.result || payload?.error) break;
-			} catch {
-				// ignore partial lines
-			}
+async function rpcResponse(res: Response): Promise<RpcResponse> {
+	if (!res.headers.get("content-type")?.toLowerCase().includes("text/event-stream")) return res.json();
+	// The server may keep the stream open after replying to this request.
+	let pending = "";
+	for await (const chunk of res.body!.pipeThrough(new TextDecoderStream())) {
+		const events = (pending + chunk).split(/\r?\n\r?\n/);
+		pending = events.pop()!;
+		for (const event of events) {
+			const data = event.split(/\r?\n/).filter((line) => line.startsWith("data:"))
+				.map((line) => line.slice(5).trimStart()).join("\n");
+			if (!data || data === "[DONE]") continue;
+			const reply: RpcResponse = JSON.parse(data);
+			if (reply.id === 1 || reply.error) return reply;
 		}
-	} else {
-		payload = JSON.parse(raw);
+	}
+	throw new Error("No response from Exa MCP.");
+}
+
+async function search(query: string, numResults: number, type: string, signal: AbortSignal) {
+	const { brave, tavily, exa } = searchKeys();
+	async function request(url: string | URL, headers: Record<string, string>, body?: object) {
+		const res = await fetch(url, {
+			signal,
+			headers: body ? { "Content-Type": "application/json", ...headers } : headers,
+			method: body ? "POST" : "GET",
+			body: JSON.stringify(body),
+		});
+		if (!res.ok) {
+			await res.body?.cancel();
+			throw new Error(`${new URL(url).hostname} HTTP ${res.status}`);
+		}
+		return res;
 	}
 
-	if (!payload) {
-		throw new Error("Empty or unparseable response from Exa MCP.");
+	if (brave) {
+		const url = new URL("https://api.search.brave.com/res/v1/web/search");
+		url.searchParams.set("q", query);
+		url.searchParams.set("count", String(numResults));
+		const res = await request(url, { Accept: "application/json", "X-Subscription-Token": brave });
+		const data = await res.json() as { web?: { results?: Hit[] } };
+		return { provider: "brave", text: formatHits(data.web?.results) };
 	}
-	if (payload.error) {
-		throw new Error(payload.error.message ?? "Exa MCP returned an error.");
+	if (tavily) {
+		const res = await request("https://api.tavily.com/search", { Authorization: `Bearer ${tavily}` }, {
+			query, max_results: numResults, include_answer: false,
+		});
+		const data = await res.json() as { results?: Hit[] };
+		return { provider: "tavily", text: formatHits(data.results) };
+	}
+	if (exa) {
+		const res = await request("https://api.exa.ai/search", { "x-api-key": exa }, {
+			query, numResults, type, contents: { highlights: { maxCharacters: 1200 } },
+		});
+		const data = await res.json() as { results?: Hit[] };
+		return { provider: "exa", text: formatHits(data.results) };
 	}
 
-	const text = (payload.result?.content ?? [])
-		.filter((c) => c.type === "text" && typeof c.text === "string")
-		.map((c) => c.text as string)
-		.join("\n\n")
-		.trim();
+	const res = await request("https://mcp.exa.ai/mcp", { Accept: "application/json, text/event-stream" }, {
+		jsonrpc: "2.0", id: 1, method: "tools/call",
+		params: { name: "web_search_exa", arguments: { query, numResults, type } },
+	});
+	const { error, result } = await rpcResponse(res);
+	if (error || !result) throw new Error(error?.message ?? "Invalid Exa MCP response.");
+	const text = result.content?.filter((part) => part.type === "text").map((part) => part.text).join("\n\n").trim();
+	if (result.isError) throw new Error(text || "Exa MCP search failed.");
+	return { provider: "exa-mcp", text: text || "No results found." };
+}
 
-	if (payload.result?.isError) {
-		throw new Error(text || "Exa MCP search failed.");
+// Bound decoded downloads separately from the requested length of the extracted text.
+async function readPage(res: Response) {
+	let remaining = 4 * 1024 * 1024;
+	let body = "";
+	const decoder = new TextDecoder();
+	if (res.body) {
+		for await (const chunk of res.body) {
+			body += decoder.decode(chunk.subarray(0, remaining), { stream: true });
+			remaining -= chunk.length;
+			if (remaining < 0) return { body, limited: true };
+		}
 	}
-
-	return text || "No results found.";
+	return { body: body + decoder.decode(), limited: false };
 }
 
 export default function (pi: ExtensionAPI) {
@@ -247,49 +183,27 @@ export default function (pi: ExtensionAPI) {
 		promptSnippet: "Search the web for documentation, articles, and current information",
 		promptGuidelines: ["Use web_search when you need current information from the internet or documentation."],
 		parameters: Type.Object({
-			query: Type.String({ description: "Search query string" }),
+			query: Type.String({ pattern: "\\S", description: "Search query string" }),
 			numResults: Type.Optional(
-				Type.Number({ description: "Number of results to return (1-15, default 5)", minimum: 1, maximum: 15 }),
+				Type.Integer({ description: "Number of results to return (1-15, default 5)", minimum: 1, maximum: 15 }),
 			),
-			type: Type.Optional(
-				Type.Union([Type.Literal("auto"), Type.Literal("fast"), Type.Literal("deep")], {
-					description: "Search depth mode for Exa (default: auto)",
-				}),
-			),
+			type: Type.Optional(Type.Enum(["auto", "fast", "deep"] as const, {
+				description: "Search depth mode for Exa (default: auto)",
+			})),
 		}),
 
 		async execute(_toolCallId, params, signal, onUpdate) {
 			const query = params.query.trim();
-			const numResults = Math.min(15, Math.max(1, Math.round(params.numResults ?? 5)));
+			const numResults = params.numResults ?? 5;
 			const searchType = params.type ?? "auto";
-			const combined = combineSignals(signal, 25_000);
+			const combined = withTimeout(signal, 25_000);
 
 			onUpdate?.({
 				content: [{ type: "text", text: `Searching the web for "${query}"...` }],
 				details: { query, status: "searching" },
 			});
 
-			const cfg = loadConfig();
-			const braveKey = process.env.BRAVE_API_KEY || cfg.braveApiKey;
-			const tavilyKey = process.env.TAVILY_API_KEY || cfg.tavilyApiKey;
-			const exaKey = process.env.EXA_API_KEY || cfg.exaApiKey;
-
-			let provider = "exa-mcp";
-			let text: string;
-
-			if (braveKey) {
-				provider = "brave";
-				text = await searchBrave(query, numResults, braveKey, combined);
-			} else if (tavilyKey) {
-				provider = "tavily";
-				text = await searchTavily(query, numResults, tavilyKey, combined);
-			} else if (exaKey) {
-				provider = "exa";
-				text = await searchExaApi(query, numResults, exaKey, combined);
-			} else {
-				text = await searchExaMcp(query, numResults, searchType, combined);
-			}
-
+			const { provider, text } = await search(query, numResults, searchType, combined);
 			return {
 				content: [{ type: "text", text }],
 				details: { query, provider, numResults },
@@ -306,7 +220,7 @@ export default function (pi: ExtensionAPI) {
 		parameters: Type.Object({
 			url: Type.String({ description: "HTTP or HTTPS URL to fetch" }),
 			maxChars: Type.Optional(
-				Type.Number({ description: "Maximum characters to return (default 20000)", minimum: 500, maximum: 100000 }),
+				Type.Integer({ description: "Maximum characters to return (default 20000)", minimum: 500, maximum: 100000 }),
 			),
 			raw: Type.Optional(Type.Boolean({ description: "Return raw body without HTML-to-text conversion (default false)" })),
 		}),
@@ -322,8 +236,8 @@ export default function (pi: ExtensionAPI) {
 				throw new Error(`Unsupported protocol: ${parsed.protocol}`);
 			}
 
-			const maxChars = Math.min(100_000, Math.max(500, Math.round(params.maxChars ?? 20_000)));
-			const combined = combineSignals(signal, 30_000);
+			const maxChars = params.maxChars ?? 20_000;
+			const combined = withTimeout(signal, 30_000);
 
 			onUpdate?.({
 				content: [{ type: "text", text: `Fetching ${parsed.href}...` }],
@@ -340,19 +254,22 @@ export default function (pi: ExtensionAPI) {
 			});
 
 			if (!res.ok) {
+				await res.body?.cancel();
 				throw new Error(`HTTP ${res.status} ${res.statusText} fetching ${parsed.href}`);
 			}
 
-			const contentType = res.headers.get("content-type") ?? "";
-			const body = await res.text();
+			const contentType = res.headers.get("content-type")?.toLowerCase() ?? "";
+			const { body, limited } = await readPage(res);
 
 			let output = body;
 			if (!params.raw && (contentType.includes("text/html") || contentType.includes("application/xhtml+xml") || /^\s*<!doctype html/i.test(body))) {
 				output = htmlToText(body);
 			}
 
-			const truncated = output.length > maxChars;
-			if (truncated) {
+			const truncated = limited || output.length > maxChars;
+			if (limited) {
+				output = `${output.slice(0, maxChars)}\n\n[Truncated: page exceeds download limit]`;
+			} else if (truncated) {
 				output = `${output.slice(0, maxChars)}\n\n[Truncated at ${maxChars} characters; total ${output.length}]`;
 			}
 

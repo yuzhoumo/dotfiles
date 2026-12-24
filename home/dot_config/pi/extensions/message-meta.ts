@@ -1,138 +1,116 @@
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import {
 	AssistantMessageComponent,
 	type ExtensionAPI,
 	getSettingsListTheme,
+	ToolExecutionComponent,
 	UserMessageComponent,
 } from "@earendil-works/pi-coding-agent";
-import { Text } from "@earendil-works/pi-tui";
+import { type Container, type Markdown, Text } from "@earendil-works/pi-tui";
+import { formatRate, responseRate } from "./lib/rate.ts";
+import { patch } from "./lib/ui.ts";
 
-const BASE_ASSISTANT_UPDATE = Symbol.for("pi.baseAssistantUpdate");
-const BASE_USER_REBUILD = Symbol.for("pi.baseUserRebuild");
-
-function toMs(value: unknown): number | undefined {
-	if (typeof value === "number" && Number.isFinite(value)) return value;
-	if (typeof value === "string") {
-		const ms = Date.parse(value);
-		if (!Number.isNaN(ms)) return ms;
-	}
-	return undefined;
+// Pi's public renderers do not expose the built-in message layout or thinking controls.
+interface MessageView {
+	timestamp?: string;
+	outputPad: number;
+}
+interface AssistantView extends MessageView {
+	isStreaming: boolean;
+	lastMessage: AssistantMessage;
+	contentContainer: Container;
+	markdownSlots: { kind: string; markdown: Markdown }[];
+}
+interface UserView extends MessageView, Container {
+	rebuild(): void;
 }
 
-function formatTimestamp(value: string | number): string {
-	const date = new Date(value);
-	if (Number.isNaN(date.getTime())) return "";
-	const now = new Date();
-	const sameDay =
-		date.getFullYear() === now.getFullYear() &&
-		date.getMonth() === now.getMonth() &&
-		date.getDate() === now.getDate();
-	const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-	return sameDay ? time : `${date.toLocaleDateString([], { month: "short", day: "numeric" })} ${time}`;
+function timestamp(view: MessageView, fallback: number) {
+	const ms = Date.parse(view.timestamp ?? "");
+	return Number.isFinite(ms) ? ms : fallback;
 }
 
 function formatDuration(ms: number): string {
-	const seconds = Math.max(0, ms) / 1000;
-	if (seconds < 60) return `${seconds.toFixed(1)}s`;
-	const total = Math.floor(seconds);
-	const m = Math.floor(total / 60);
-	const s = total % 60;
-	return m < 60 ? `${m}m ${s}s` : `${Math.floor(m / 60)}h ${m % 60}m ${s}s`;
+	if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
+	const minutes = Math.floor(ms / 60000);
+	const hours = Math.floor(minutes / 60);
+	return `${hours ? `${hours}h ` : ""}${minutes % 60}m ${Math.floor(ms / 1000) % 60}s`;
 }
 
-function formatTps(message: any): string | undefined {
-	const output = message?.usage?.output;
-	const durationMs = message?.durationMs;
-	if (typeof output !== "number" || output <= 0 || typeof durationMs !== "number" || durationMs <= 0) {
-		return undefined;
-	}
-	const rate = output / (durationMs / 1000);
-	return `TPS ${rate >= 100 ? rate.toFixed(0) : rate.toFixed(1)}`;
-}
+const clock = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const calendar = new Intl.DateTimeFormat([], { month: "short", day: "numeric" });
 
-function createMetaLabel(
-	ts: string | number,
-	pad: number,
-	durationMs?: number,
-	tps?: string,
-): Text | undefined {
-	const formatted = formatTimestamp(ts);
-	if (!formatted) return undefined;
-	const parts = [formatted];
-	if (durationMs !== undefined) parts.push(formatDuration(durationMs));
-	if (tps) parts.push(tps);
-	const text = parts.join(" · ");
-	const label = new Text("", pad, 0);
-	const refresh = () => label.setText(getSettingsListTheme().hint(text));
-	refresh();
-	const origInvalidate = label.invalidate.bind(label);
-	label.invalidate = () => {
-		refresh();
-		origInvalidate();
-	};
-	return label;
+function label(pad: number, ms: number, duration?: number, rate?: number) {
+	const date = new Date(ms);
+	const today = date.toDateString() === new Date().toDateString();
+	const parts = [(today ? "" : `${calendar.format(date)} `) + clock.format(date)];
+	if (duration !== undefined) parts.push(formatDuration(duration));
+	if (rate !== undefined) parts.push(`TPS ${formatRate(rate)}`);
+	return new Text(parts.join(" · "), pad, 0, getSettingsListTheme().hint);
 }
 
 export default function (pi: ExtensionAPI) {
-	let lastAnchorMs: number | undefined;
+	let calm = false;
+	let anchor: number | undefined;
+	const times = new WeakMap<object, { ms: number; duration?: number }>();
 
-	const assistantProto = AssistantMessageComponent.prototype as any;
-	const userProto = UserMessageComponent.prototype as any;
-	const baseAssistantUpdate = (assistantProto[BASE_ASSISTANT_UPDATE] ??= assistantProto.updateContent);
-	const baseUserRebuild = (userProto[BASE_USER_REBUILD] ??= userProto.rebuild);
-	const nextAssistantUpdate = assistantProto.updateContent;
-	const nextUserRebuild = userProto.rebuild;
+	function resetAnchor() {
+		anchor = undefined;
+	}
+	pi.on("session_start", resetAnchor);
+	pi.on("session_tree", resetAnchor);
 
-	userProto.rebuild = function (...args: unknown[]) {
-		const firstBuild = !this._metaBuilt;
-		this._metaBuilt = true;
-		this.timestamp ??= Date.now();
-		if (firstBuild) lastAnchorMs = toMs(this.timestamp);
-		const res = nextUserRebuild.apply(this, args);
-		const label = createMetaLabel(this.timestamp, this.outputPad);
-		if (label) this.children.unshift(label);
-		return res;
-	};
+	patch(pi, ToolExecutionComponent.prototype, "render", (render) => function (this: ToolExecutionComponent, width) {
+		return calm ? [] : render.call(this, width);
+	});
 
-	assistantProto.updateContent = function (message: any, isStreaming?: boolean) {
-		const streaming = isStreaming ?? this.isStreaming;
-		if (streaming) {
-			this._metaStartMs ??= lastAnchorMs ?? toMs(message?.timestamp) ?? Date.now();
-			this._metaLiveTs ??= Date.now();
+	const user = UserMessageComponent.prototype as unknown as UserView;
+	patch(pi, user, "rebuild", (rebuild) => function (this: UserView) {
+		rebuild.call(this);
+		let timing = times.get(this);
+		if (!timing) {
+			anchor = timestamp(this, Date.now());
+			timing = { ms: anchor };
+			times.set(this, timing);
 		}
-		const res = nextAssistantUpdate.call(this, message, isStreaming);
-		const firstText = this.markdownSlots?.find((s: any) => s.kind === "text")?.markdown;
-		if (!firstText) return res;
+		this.children.unshift(label(this.outputPad, timing.ms));
+	});
 
-		if (!streaming && this._metaDurationMs === undefined) {
-			const persistedEnd = toMs(this.timestamp);
-			const endMs =
-				persistedEnd ??
-				(this._metaStartMs !== undefined
-					? Date.now()
-					: toMs(message?.timestamp) !== undefined && typeof message?.durationMs === "number"
-						? toMs(message.timestamp)! + message.durationMs
-						: toMs(message?.timestamp) ?? Date.now());
-			this.timestamp ??= endMs;
-			const startMs = this._metaStartMs ?? lastAnchorMs;
-			this._metaDurationMs =
-				startMs !== undefined && endMs >= startMs ? endMs - startMs : message?.durationMs;
-			lastAnchorMs = endMs;
+	patch(pi, AssistantMessageComponent.prototype, "updateContent", (update) => function (
+		this: AssistantMessageComponent, message: AssistantMessage, streaming?: boolean,
+	) {
+		const view = this as unknown as AssistantView;
+		// Filter only the rendered copy. Pi replays lastMessage when calm mode is toggled.
+		const display = calm ? { ...message, content: message.content.filter((part) => part.type !== "thinking") } : message;
+		update.call(this, display, streaming);
+		if (calm) view.lastMessage = message;
+
+		const first = view.markdownSlots?.find((slot) => slot.kind === "text");
+		if (!first) return;
+		const children = view.contentContainer.children;
+		const index = children.indexOf(first.markdown);
+		if (index < 0) return;
+		let timing = times.get(this);
+		if (view.isStreaming) {
+			timing ??= { ms: Date.now() };
+		} else if (timing?.duration === undefined) {
+			const started = message.timestamp ?? Date.now();
+			const ms = timestamp(view, timing ? Date.now() : started + (message.durationMs ?? 0));
+			const start = anchor ?? started;
+			timing = { ms, duration: ms >= start ? ms - start : message.durationMs ?? 0 };
+			anchor = ms;
 		}
+		times.set(this, timing);
+		const rate = view.isStreaming ? undefined : responseRate(message);
+		children.splice(index, 0, label(view.outputPad, timing.ms, timing.duration, rate));
+	});
 
-		const idx = this.contentContainer.children.indexOf(firstText);
-		const label = createMetaLabel(
-			this.timestamp ?? this._metaLiveTs ?? Date.now(),
-			this.outputPad,
-			streaming ? undefined : this._metaDurationMs,
-			streaming ? undefined : formatTps(message),
-		);
-		if (idx !== -1 && label) this.contentContainer.children.splice(idx, 0, label);
-		return res;
-	};
-
-	pi.on("session_shutdown", async () => {
-		lastAnchorMs = undefined;
-		assistantProto.updateContent = baseAssistantUpdate;
-		userProto.rebuild = baseUserRebuild;
+	pi.registerCommand("calm", {
+		description: "Toggle calm mode (hide tool calls and thinking)",
+		handler: async (_args, ctx) => {
+			calm = !calm;
+			ctx.ui.setStatus("calm", calm ? ctx.ui.theme.fg("accent", "calm") : undefined);
+			ctx.ui.setHiddenThinkingLabel();
+		},
 	});
 }

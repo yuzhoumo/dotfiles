@@ -22,7 +22,7 @@ const taskSchema = Type.Object({
 	task: assignment,
 	model: Type.Optional(Type.String({ description: `Model ID or provider/id. Default: ${defaultModel}.` })),
 	thinking: Type.Optional(Type.Enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const)),
-	tools: Type.Optional(Type.Array(Type.String(), {
+	tools: Type.Optional(Type.Array(Type.String({ pattern: "^[^+-]" }), {
 		description: "Pi tool names. Default: read, grep, find, ls. Include codemode for MCP.",
 	})),
 	cwd: Type.Optional(Type.String()),
@@ -153,6 +153,7 @@ interface Job {
 	model: string;
 	controller: AbortController;
 	result: Promise<Finding>;
+	claimed?: boolean;
 	ready?: Finding;
 }
 
@@ -167,8 +168,8 @@ export default function (pi: ExtensionAPI) {
 	function resume(ctx: ExtensionContext) {
 		if (!ctx.isIdle()) return;
 		const results = [];
-		for (const [id, { ready }] of jobs) {
-			if (!ready) continue;
+		for (const [id, { ready, claimed }] of jobs) {
+			if (!ready || claimed) continue;
 			results.push(formatFinding(id, ready));
 			jobs.delete(id);
 		}
@@ -187,6 +188,8 @@ export default function (pi: ExtensionAPI) {
 		await Promise.all(pending.map((job) => job.result));
 	}
 	pi.on("session_shutdown", cancelAll);
+	// Workers append usage during shutdown, before navigation changes the active leaf.
+	pi.on("session_before_tree", cancelAll);
 	pi.on("agent_settled", (event, ctx) => {
 		if (event.aborted) return cancelAll();
 		resume(ctx);
@@ -196,7 +199,8 @@ export default function (pi: ExtensionAPI) {
 		if (!ids.length) throw new Error("No outstanding subagents.");
 		const selected = ids.map((id) => {
 			const job = jobs.get(id);
-			if (!job) throw new Error(`No outstanding subagent ${id}.`);
+			if (!job || job.claimed) throw new Error(`No outstanding subagent ${id}.`);
+			job.claimed = true;
 			return { id, ...job };
 		});
 		const cancel = () => selected.forEach((job) => job.controller.abort());
@@ -241,7 +245,8 @@ export default function (pi: ExtensionAPI) {
 			if (!background) return collect(ids, signal);
 			const batch = ids.map(async (id) => {
 				const finding = await jobs.get(id)!.result;
-				if (jobs.has(id) && ctx.hasUI) {
+				const job = jobs.get(id);
+				if (job && !job.claimed && ctx.hasUI) {
 					ctx.ui.notify(`Agent ${id} ${finding.failed ? "failed" : "finished"}`, finding.failed ? "warning" : "info");
 				}
 				return { id, finding };
@@ -264,7 +269,8 @@ export default function (pi: ExtensionAPI) {
 		description: "Wait for one background agent by ID, or omit id to collect all outstanding results. No polling.",
 		parameters: Type.Object({ id: Type.Optional(Type.Integer()) }),
 		async execute(_call, { id }, signal) {
-			return collect(id === undefined ? [...jobs.keys()] : [id], signal);
+			const ids = id === undefined ? [...jobs].filter(([, job]) => !job.claimed).map(([id]) => id) : [id];
+			return collect(ids, signal);
 		},
 	});
 }
