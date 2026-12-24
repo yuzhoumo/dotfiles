@@ -76,7 +76,11 @@ return {
     config = function()
       -- configure diagnostic floating window
       vim.diagnostic.config({
-        jump = { float = true },
+        jump = {
+          on_jump = function(_, bufnr)
+            vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+          end,
+        },
         float = {
           border = "rounded",
           source = true,
