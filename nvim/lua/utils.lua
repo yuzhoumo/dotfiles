@@ -12,10 +12,3 @@ function buf_has_long_line()
   end
   return false
 end
-
--- strip current buffer of trailing whitespace
-function strip_trailng_whitespace()
-  local cursor = vim.api.nvim_win_get_cursor(0)
-  vim.api.nvim_command("%s/\\s\\+$//e")
-  vim.api.nvim_win_set_cursor(0, cursor)
-end

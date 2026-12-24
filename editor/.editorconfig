@@ -23,5 +23,9 @@ indent_size = 4
 indent_style = tab
 indent_size = 4
 
+# Preserve Markdown hard breaks and whitespace in patches.
+[*.{md,markdown,mdx,diff,patch}]
+trim_trailing_whitespace = false
+
 [Makefile]
 indent_style = tab

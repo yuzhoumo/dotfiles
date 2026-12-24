@@ -25,13 +25,6 @@ vim.api.nvim_create_autocmd("TextYankPost", {
   pattern = "*",
 })
 
--- auto-strip trailing whitespace
-vim.api.nvim_create_autocmd("BufWritePre", {
-  callback = strip_trailng_whitespace,
-  group = "misc",
-  pattern = "*",
-})
-
 -- fix issue where cursor color doesn't change in kitty
 -- https://github.com/neovim/neovim/issues/12626
 vim.api.nvim_create_autocmd({"UIEnter", "Colorscheme"}, {
