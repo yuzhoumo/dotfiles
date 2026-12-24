@@ -110,8 +110,9 @@ export EDITOR="nvim"
 # Prefer US English and use UTF-8
 export LANG="en_US.UTF-8"
 
-# Highlight section titles in manual pages
-export LESS_TERMCAP_md="${yellow}"
+# Highlight bold text in manual pages.
+export LESS_TERMCAP_md=$'\e[1;33m'
+export LESS_TERMCAP_me=$'\e[0m'
 
 ###############################################################################
 # Terminal Specific                                                           #
@@ -378,7 +379,9 @@ alias mp4="yt-dlp -f 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/mp4'"
 alias mergepdf='gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOutputFile=_merged.pdf'
 
 # URL-encode strings
-alias urlencode='python -c "import sys, urllib as ul; print ul.quote_plus(sys.argv[1]);"'
+urlencode() {
+  python3 -c 'import sys, urllib.parse; print(urllib.parse.quote_plus(sys.argv[1]))' "$1"
+}
 
 # Canonical hex dump; some systems have this symlinked
 command -v hd > /dev/null || alias hd="hexdump -C"
