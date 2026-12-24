@@ -88,3 +88,8 @@ code reviews.
 - Prefer pi harness codemode for programmatic data processing and tool
   orchestration. Avoid invoking external scripting runtimes through bash when
   codemode is sufficient.
+- Use decision models through codemode (`models.classify`) for repetitive
+  semantic filtering, classification, and ranking if it reduces context
+  consumption. List models with `models.getAvailableOfType("classifier")`.
+  Prefer deterministic code when sufficient. Reserve complex reasoning for the
+  main model or subagents. Check for errors and review uncertain results.
