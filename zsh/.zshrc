@@ -15,6 +15,9 @@ export XDG_CONFIG_HOME="${HOME}/.config"
 export XDG_DATA_HOME="${HOME}/.local/share"
 export XDG_STATE_HOME="${HOME}/.local/state"
 
+# Keep the first occurrence of each PATH entry across reloads and nested shells.
+typeset -U path PATH
+
 # Set Ansible config locations
 export ANSIBLE_HOME="${XDG_CONFIG_HOME}/ansible"
 export ANSIBLE_CONFIG="${XDG_CONFIG_HOME}/ansible.cfg"
@@ -92,9 +95,6 @@ export PATH="${XDG_CONFIG_HOME}/zsh/plugins/zsh-fzf/bin:${PATH}"
 # GTK 2 (prevents ~/.gtkrc-2.0)
 export GTK2_RC_FILES="${XDG_CONFIG_HOME}/gtk-2.0/gtkrc"
 
-# Bitwarden SSH agent socket (prevents ~/.bitwarden-ssh-agent.sock)
-export BITWARDEN_SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}"
-
 ###############################################################################
 # Other Exports                                                               #
 ###############################################################################
@@ -109,13 +109,9 @@ export EDITOR="nvim"
 
 # Prefer US English and use UTF-8
 export LANG="en_US.UTF-8"
-export LC_ALL="en_US.UTF-8"
 
 # Highlight section titles in manual pages
 export LESS_TERMCAP_md="${yellow}"
-
-# Make Python use UTF-8 encoding for output to stdin, stdout, and stderr
-export PYTHONIOENCODING="UTF-8"
 
 ###############################################################################
 # Terminal Specific                                                           #
@@ -142,9 +138,6 @@ if [[ "$OSTYPE" == darwin* ]]; then
 
   # Use GNU find instead of macos
   export PATH=/opt/homebrew/opt/findutils/libexec/gnubin:$PATH
-
-  # PostgreSQL
-  export PATH="/opt/homebrew/opt/postgresql@17/bin:$PATH"
 
   # Avoid issues with `gpg` as installed via Homebrew.
   # https://stackoverflow.com/a/42265848/96656
@@ -298,7 +291,6 @@ function deferred_init() {
 }
 
 zsh-defer deferred_init
-unset deferred_init
 
 ###############################################################################
 # Re-Bindings and Shortcuts                                                   #
