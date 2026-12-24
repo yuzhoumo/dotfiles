@@ -153,8 +153,11 @@ if [[ "$OSTYPE" == darwin* ]]; then
   alias hidedesktop="defaults write com.apple.finder CreateDesktop -bool false && killall Finder"
   alias showdesktop="defaults write com.apple.finder CreateDesktop -bool true && killall Finder"
 
-  # Get local ip address
-  alias locip="ipconfig getifaddr en0"
+  locip() {
+    # macOS ipconfig needs an interface name. Use the default route instead of assuming en0.
+    local iface=$(route -n get default | awk '/interface:/ {print $2; exit}')
+    [[ -n "$iface" ]] && ipconfig getifaddr "$iface"
+  }
 
   # Upgrade homebrew and neovim
   alias upgrade="nvim --headless \"+Lazy! sync\" +qa && brew update && brew upgrade"
@@ -170,8 +173,9 @@ elif grep -q microsoft /proc/version; then
   # Set desktop directory
   export DESKTOP_DIR="/mnt/c/Users/${username}/Desktop"
 
-  # Normalize open for WSL
   alias open="explorer.exe"
+  alias pbcopy='clip.exe'
+  alias pbpaste='powershell.exe -NoProfile -Command "[Console]::Write((Get-Clipboard -Raw))"'
 
 else
 
@@ -190,16 +194,24 @@ else
   # Set kitty to use ibus
   alias kitty="GLFW_IM_MODULE=ibus command kitty"
 
-  # Get local ip address
-  alias locip="hostname -I | awk '{print $1}'"
-
   # Normalize open for Linux
   alias open="xdg-open"
 
-  # Normalize pbcopy/pbpaste for openSUSE
-  alias pbcopy="xclip -selection clipboard"
-  alias pbpaste="xclip -selection clipboard -o"
+  if [[ -n "$WAYLAND_DISPLAY" ]]; then
+    alias pbcopy='wl-copy'
+    alias pbpaste='wl-paste --no-newline'
+  elif [[ -n "$DISPLAY" ]]; then
+    alias pbcopy='xclip -selection clipboard'
+    alias pbpaste='xclip -selection clipboard -o'
+  fi
+fi
 
+if [[ "$OSTYPE" == linux* ]]; then
+  locip() {
+    # Linux can list several interface addresses. Return just the first.
+    # On WSL this queries the Linux guest, not the Windows host.
+    hostname -I | awk '{print $1}'
+  }
 fi
 
 ###############################################################################
