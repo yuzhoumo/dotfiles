@@ -214,20 +214,14 @@ fi
 # Plugins & Tweaks                                                            #
 ###############################################################################
 
-lazy_load_nvm() {
-  unset -f node nvm
-  [[ -s "$NVM_DIR/nvm.sh" ]] && source "$NVM_DIR/nvm.sh"
-}
-
-node() {
-  lazy_load_nvm
-  node $@
-}
-
-nvm() {
-  lazy_load_nvm
-  nvm $@
-}
+# Load nvm on first use without switching away from the Node already on PATH.
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+  nvm() {
+    unfunction nvm
+    source "$NVM_DIR/nvm.sh" --no-use || return
+    nvm "$@"
+  }
+fi
 
 # Define plugin directory
 plugdir="${HOME}/.config/zsh/plugins"
