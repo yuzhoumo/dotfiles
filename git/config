@@ -5,6 +5,8 @@
   path = ~/.config/git/.gitconfig-ppanda
 [includeIf "gitdir:~/Code/work/"]
   path = ~/Code/work/scripts/configs/git/.gitconfig-work-unix
+[includeIf "gitdir:~/Library/CloudStorage/OneDrive-Microsoft/Code/"]
+  path = ~/Code/work/scripts/configs/git/.gitconfig-work-unix
 
 # WSL
 [includeIf "gitdir:~/code/yuzhoumo/"]
