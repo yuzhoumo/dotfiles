@@ -127,7 +127,15 @@ fi
 # OS Specific                                                                 #
 ###############################################################################
 
+# GNU ls defaults for Linux and WSL
+alias l="ls -vCF --group-directories-first --color=auto"
+alias ll="ls -vlhF --group-directories-first --color=auto"
+
 if [[ "$OSTYPE" == darwin* ]]; then
+
+  # macOS ls lacks --group-directories-first and uses -G for color.
+  alias l="ls -CFG"
+  alias ll="ls -lhFG"
 
   # Homebrew security and privacy settings
   export HOMEBREW_NO_ANALYTICS=1
@@ -310,15 +318,6 @@ alias rm="rm -i"
 
 # List all files by default, excluding . and ..
 alias ls="command ls -A"
-
-# List all files by default, excluding . and ..
-alias ls="command ls -A"
-
-# List all files with trailing slashes for directories
-alias l="ls -vCF --group-directories-first --color=auto"
-
-# List all files in long human readable format, excluding . and ..
-alias ll="ls -vlhAF --group-directories-first --color=auto"
 
 # Rebind vim to neovim
 alias vim="nvim"
